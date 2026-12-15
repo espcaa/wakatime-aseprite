@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"] // Stop windows from launching a cmd when launching
 
+use std::os::windows::process::CommandExt;
 use std::{
     env,
     fs::OpenOptions,
@@ -32,6 +33,8 @@ fn log(level: &str, msg: &str) -> Result<()> {
     Ok(())
 }
 
+const CREATE_NO_WINDOW: u32 = 0x08000000;
+
 fn main() -> Result<()> {
     let arguments: Vec<String> = env::args().collect();
     if arguments.len() != 2 {
@@ -60,6 +63,7 @@ fn main() -> Result<()> {
         let arguments = line.split_whitespace();
         let call = Command::new(wakatime_path.clone())
             .args(arguments)
+            .creation_flags(CREATE_NO_WINDOW)
             .output()?;
 
         let status = call.status;
