@@ -40,8 +40,8 @@ you need rust, cargo and the `x86_64-pc-windows-gnu` target installed!
 
 ## Notes for developers
 
-Asperite some times caches extension, so when testing a new version best practice
-is to delete the extension folder and restart Asperite
+Aseprite sometimes caches extension, so when testing a new version best practice
+is to delete the extension folder and restart Aseprite
 before installing the new version.
 
 ### Windows support
@@ -54,7 +54,7 @@ The [windows-helper](windows-helper) is a small rust binary, which when started
 gets passed the path to the `wakatime-cli`. After that it accepts arguments
 over stdin, which it uses to call the cli.
 
-Sadly lua doesn't support bi-directional pipeing, so the helper logs to
+Sadly lua doesn't support bi-directional piping, so the helper logs to
 a file, in order to keep it debuggable and errors traceable. The log file
 is called `WindowsHelper.log` and can be found in the extension folder.
 
