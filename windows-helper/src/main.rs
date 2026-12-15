@@ -61,6 +61,14 @@ fn main() -> Result<()> {
         let line = line?;
 
         let arguments = line.split_whitespace();
+        log(
+            "INFO",
+            &format!(
+                "received these arguments: {:?}",
+                arguments.clone().collect::<Vec<&str>>()
+            ),
+        )?;
+
         let call = Command::new(wakatime_path.clone())
             .args(arguments)
             .creation_flags(CREATE_NO_WINDOW)
@@ -78,7 +86,10 @@ fn main() -> Result<()> {
         } else {
             log(
                 "ERROR",
-                &format!("wakatime-cli call result was an error: {}", out_stderr),
+                &format!(
+                    "wakatime-cli call result was an error\nstderr: {}\n\n stdout: {}",
+                    out_stderr, out_stdout
+                ),
             )?;
         }
     }

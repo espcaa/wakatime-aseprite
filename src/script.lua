@@ -1,10 +1,10 @@
-
 -- global variables
 LastTime = nil
 ProjectName = "Untitled"
 PluginVer = "2.2.0"
 Sprite = nil
 SpriteListener = nil
+WindowsHelper = nil
 
 -- initialization
 AsepriteVer = app.version
@@ -50,6 +50,38 @@ local function getUserDirPath()
     end
 end
 
+-- windows specific utils
+local function fileExists(name)
+    local f = io.open(name, "rb")
+    return f ~= nil and io.close(f)
+end
+
+local function windowsStartHelper(wakatimeCliPath)
+    if WindowsHelper ~= nil then
+        return
+    end
+
+    local scriptPath = debug.getinfo(1, "S").source:sub(2)
+    local scriptDir = scriptPath:match("(.+[\\/])")
+    local helperPath = scriptDir .. "windows-helper.exe"
+
+    if not fileExists(helperPath) then
+        app.alert("Helper not found: " .. helperPath)
+        return
+    end
+
+    local cmd = string.format('cmd.exe /c ""%s" "%s""', helperPath, wakatimeCliPath)
+
+    local handle = io.popen(cmd, "w")
+
+    if handle == nil then
+        app.alert("Failed to start windows helper")
+        return
+    end
+
+    WindowsHelper = handle
+end
+
 local function isSpriteValid()
     return Sprite ~= nil and app.sprite ~= nil and Sprite == app.sprite
 end
@@ -68,7 +100,6 @@ end
 
 local function updateSprite(bypass_timer, is_write)
     if isSpriteValid() and (not LastTime or LastTime < os.time() - 120 or bypass_timer) then
-
         -- create the heartbeat
 
         if Sprite.filename == "" or Sprite.filename == nil then
@@ -109,9 +140,8 @@ function SendHeartbeat(heartbeat)
         return
     end
 
-    local cmd = string.format(
-        '"%s" --language Aseprite --category designing --plugin "%s" --time %d --project "%s" --lineno %d --lines-in-file %d --entity "%s"',
-        wakatimeCliPath,
+    local arguments = string.format(
+        '--language Aseprite --category designing --plugin "%s" --time %d --project "%s" --lineno %d --lines-in-file %d --entity "%s"',
         heartbeat.plugin,
         heartbeat.time,
         heartbeat.project,
@@ -119,20 +149,22 @@ function SendHeartbeat(heartbeat)
         heartbeat.lines_in_file,
         heartbeat.entity
     )
-
     if heartbeat.is_write then
-        cmd = cmd .. " --write"
+        arguments = arguments .. " --write"
     end
 
     if app.os and app.os.name == "Windows" then
-        ExecuteOnWindows(cmd)
+        windowsStartHelper(wakatimeCliPath)
+        if WindowsHelper == nil then
+            return
+        end
+
+        WindowsHelper:write(string.format("%s\n", arguments))
+        WindowsHelper:flush()
     else
+        local cmd = string.format('"%s" %s', wakatimeCliPath, arguments)
         os.execute(cmd .. " &")
     end
-end
-
-function ExecuteOnWindows(cmd)
-    io.popen('start "" cmd /c "' .. cmd .. '"')
 end
 
 local function registerSprite()
@@ -235,23 +267,23 @@ end
 
 function GetModTime(path)
     local handle, result
-    if package.config:sub(1,1) == "\\" then
+    if package.config:sub(1, 1) == "\\" then
         -- Windows
-        handle = io.popen('powershell -Command "(Get-Item \'' .. path .. '\').LastWriteTimeUtc.ToUnixTimeSeconds()"')
+        -- handle = io.popen("powershell -Command \"(Get-Item '" .. path .. "').LastWriteTimeUtc.ToUnixTimeSeconds()\"") -- Does not work, due to it flashing and freezing asperite on every call
         if not handle then
             return nil
         end
         result = handle:read("*n")
-    elseif package.config:sub(1,1) == "/" then
+    elseif package.config:sub(1, 1) == "/" then
         -- macOS or Linux
         -- check OS
         local os_name = app.os.name or "Unknown"
 
         if os_name == "macOS" then
-            handle = io.popen('stat -f %m \'' .. path .. '\'')
+            handle = io.popen("stat -f %m '" .. path .. "'")
         else
             -- assume Linux
-            handle = io.popen('stat -c %Y \'' .. path .. '\'')
+            handle = io.popen("stat -c %Y '" .. path .. "'")
         end
         if not handle then
             return nil
@@ -270,24 +302,25 @@ end
 
 function CheckForSave()
     local spr = app.sprite
-    if not spr then return end
+    if not spr then
+        return
+    end
 
     local filename = spr.filename
-    if filename == "" or not app.fs.isFile(filename) then return end
+    if filename == "" or not app.fs.isFile(filename) then
+        return
+    end
 
     local currentMod = GetModTime(filename)
-    if not currentMod then return end
+    if not currentMod then
+        return
+    end
 
     local now = os.time()
     if now - currentMod <= 2 then
         -- file was saved in the last 2 seconds
         updateSprite(true, true)
     end
-end
-
-
-function UpdateSpriteHelper()
-    updateSprite(false, false)
 end
 
 function init(plugin)
@@ -314,7 +347,7 @@ function init(plugin)
     if ProjectName == "Untitled" then
         app.alert(
             "Don't forget to set your project name for accurate tracking. "
-            .. "Access it via the burger menu -> Set wakatime project name."
+                .. "Access it via the burger menu -> Set wakatime project name."
         )
     end
 
