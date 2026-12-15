@@ -5,7 +5,7 @@ parent_path=$( cd "$(dirname "${BASH_SOURCE[0]}")" ; pwd -P )
 cd "$parent_path"
 
 # Reset dist folder
-rm -r dist
+rm -rf dist
 mkdir -p dist
 
 # Build the windows helper
