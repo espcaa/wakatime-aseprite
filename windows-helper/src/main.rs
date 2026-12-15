@@ -1,7 +1,8 @@
 #![windows_subsystem = "windows"]
 // Stop windows from showing cmd window when launching.
-// NOTE: that through the way the lua launches this there a cmd window will stil be opened
+// NOTE: that through the way how lua launches this a cmd window will stil be shown
 
+use std::io::{Read, Seek};
 use std::os::windows::process::CommandExt;
 use std::{
     env,
@@ -14,6 +15,7 @@ use std::{
 
 use anyhow::{Context, Ok, Result, bail};
 
+const MAX_LOG_LENGTH: usize = 5000;
 fn log(level: &str, msg: &str) -> Result<()> {
     let log_file_path = env::current_exe()?
         .parent()
@@ -23,6 +25,7 @@ fn log(level: &str, msg: &str) -> Result<()> {
     let mut log_file = OpenOptions::new()
         .create(true)
         .append(true)
+        .read(true)
         .open(log_file_path)?;
 
     let time_stamp = SystemTime::now()
@@ -30,7 +33,26 @@ fn log(level: &str, msg: &str) -> Result<()> {
         .unwrap_or_default()
         .as_secs_f32();
 
+    // Append to log
     writeln!(log_file, "[{}] {}: {}", time_stamp, level, msg)?;
+
+    // Shorten log if necessary
+    let mut read_log = String::new();
+    log_file.seek(io::SeekFrom::Start(0))?;
+    log_file.read_to_string(&mut read_log)?;
+
+    if read_log.len() > MAX_LOG_LENGTH {
+        // clear file
+        log_file.set_len(0)?;
+
+        // keep a quarter of the limit
+        let shortened_log = match read_log.char_indices().nth_back(MAX_LOG_LENGTH / 4 - 1) {
+            Some((idx, _)) => &read_log[idx..],
+            None => &read_log,
+        };
+        log_file.seek(io::SeekFrom::Start(0))?;
+        write!(log_file, "{}", shortened_log)?;
+    }
 
     Ok(())
 }
