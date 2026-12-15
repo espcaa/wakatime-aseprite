@@ -50,12 +50,13 @@ local function getUserDirPath()
     end
 end
 
--- windows specific utils
 local function fileExists(name)
     local f = io.open(name, "rb")
     return f ~= nil and io.close(f)
 end
+-- end utils
 
+-- windows specific utils
 local function windowsStartHelper(wakatimeCliPath)
     if WindowsHelper ~= nil then
         return
@@ -81,6 +82,45 @@ local function windowsStartHelper(wakatimeCliPath)
 
     WindowsHelper = handle
 end
+
+local function windowsStopHelper()
+    local ok, exitType, exitCode = WindowsHelper:close()
+    if not ok then
+        app.alert(
+            string.format("Failed to close helper process: %s (code: %s)", tostring(exitType), tostring(exitCode))
+        )
+    end
+
+    WindowsHelper = nil
+end
+
+local function windowsTransmitArguments(wakatimeCliPath, arguments)
+    windowsStartHelper(wakatimeCliPath)
+    if WindowsHelper == nil then
+        return
+    end
+
+    local ok, err, code = WindowsHelper:write(string.format("%s\n", arguments))
+    if not ok then
+        app.alert(
+            string.format("Failed to send message to helper process: %s (code: %s)", tostring(err), tostring(code))
+        )
+        windowsStopHelper()
+    end
+
+    local flushed, flushErr, flushCode = WindowsHelper:flush()
+    if not flushed then
+        app.alert(
+            string.format(
+                "Flushing of queue towards helper process failed: %s (code: %s)",
+                tostring(flushErr),
+                tonumber(flushCode)
+            )
+        )
+        windowsStopHelper()
+    end
+end
+-- end windows specific utils
 
 local function isSpriteValid()
     return Sprite ~= nil and app.sprite ~= nil and Sprite == app.sprite
@@ -154,13 +194,7 @@ function SendHeartbeat(heartbeat)
     end
 
     if app.os and app.os.name == "Windows" then
-        windowsStartHelper(wakatimeCliPath)
-        if WindowsHelper == nil then
-            return
-        end
-
-        WindowsHelper:write(string.format("%s\n", arguments))
-        WindowsHelper:flush()
+        windowsTransmitArguments(wakatimeCliPath, arguments)
     else
         local cmd = string.format('"%s" %s', wakatimeCliPath, arguments)
         os.execute(cmd .. " &")
