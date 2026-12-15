@@ -26,15 +26,37 @@ You'll need to do that each time you start a project for it to appear correctly 
 
 ### Windows specific quirk
 
-Due to a limitation of Windows and Aseprite the extension will create a cmd window,
-you can close that windows after its been opened.
+Due to a limitation of Windows and Aseprite the extension will create a cmd window
+in order to start a helper process. After the process has been launched you can
+safely close the window.
 
 ## "Building"
 
-Just run the `package.sh` script at the root of the repo to create a wakatme-aseprite.aseprite-extension file in the `dist/` folder.
+Just run the `package.sh` script at the root of the repo to create
+a wakatime-aseprite.aseprite-extension file in the `dist/` folder.
 
 Note that for building the windows helper, which `package.sh` does,
 you need rust, cargo and the `x86_64-pc-windows-gnu` target installed!
+
+## Notes for developers
+
+Asperite some times caches extension, so when testing a new version best practice
+is to delete the extension folder and restart Asperite
+before installing the new version.
+
+### Windows support
+
+Because `os.execute` and `io.popen` both show a visible window, the extensions uses
+a long running helper process. This way a cmd window is shown only once and not
+on every `wakatime-cli` call.
+
+The [windows-helper](windows-helper) is a small rust binary, which when started
+gets passed the path to the `wakatime-cli`. After that it accepts arguments
+over stdin, which it uses to call the cli.
+
+Sadly lua doesn't support bi-directional pipeing, so the helper logs to
+a file, in order to keep it debuggable and errors traceable. The log file
+is called `WindowsHelper.log` and can be found in the extension folder.
 
 ## License
 
