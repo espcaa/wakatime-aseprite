@@ -265,64 +265,6 @@ function SetProjectName(plugin)
     dlg:show({ wait = true })
 end
 
-function GetModTime(path)
-    local handle, result
-    if package.config:sub(1, 1) == "\\" then
-        -- Windows
-        -- handle = io.popen("powershell -Command \"(Get-Item '" .. path .. "').LastWriteTimeUtc.ToUnixTimeSeconds()\"") -- Does not work, due to it flashing and freezing asperite on every call
-        if not handle then
-            return nil
-        end
-        result = handle:read("*n")
-    elseif package.config:sub(1, 1) == "/" then
-        -- macOS or Linux
-        -- check OS
-        local os_name = app.os.name or "Unknown"
-
-        if os_name == "macOS" then
-            handle = io.popen("stat -f %m '" .. path .. "'")
-        else
-            -- assume Linux
-            handle = io.popen("stat -c %Y '" .. path .. "'")
-        end
-        if not handle then
-            return nil
-        end
-        result = handle:read("*n")
-    else
-        -- unknown OS
-        return nil
-    end
-
-    if handle then
-        handle:close()
-    end
-    return result
-end
-
-function CheckForSave()
-    local spr = app.sprite
-    if not spr then
-        return
-    end
-
-    local filename = spr.filename
-    if filename == "" or not app.fs.isFile(filename) then
-        return
-    end
-
-    local currentMod = GetModTime(filename)
-    if not currentMod then
-        return
-    end
-
-    local now = os.time()
-    if now - currentMod <= 2 then
-        -- file was saved in the last 2 seconds
-        updateSprite(true, true)
-    end
-end
-
 function init(plugin)
     AsepriteVer = app.version
 
@@ -353,11 +295,21 @@ function init(plugin)
 
     registerSprite()
 
+    -- Send Heartbeat on save
+    app.events:on("aftercommand", function(ev)
+        if ev.name == "SaveFile" or ev.name == "SaveFileAs" then
+            local spr = app.sprite
+            -- isModified is still true if the user cancelled the Save As dialog
+            if spr and spr.filename ~= "" and not spr.isModified then
+                updateSprite(true, true)
+            end
+        end
+    end)
+
     local timer = Timer({
         interval = 2.0,
         ontick = function()
             registerSprite()
-            CheckForSave()
         end,
     })
     timer:start()
