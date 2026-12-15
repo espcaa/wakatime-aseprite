@@ -106,6 +106,7 @@ local function windowsTransmitArguments(wakatimeCliPath, arguments)
             string.format("Failed to send message to helper process: %s (code: %s)", tostring(err), tostring(code))
         )
         windowsStopHelper()
+        return
     end
 
     local flushed, flushErr, flushCode = WindowsHelper:flush()
@@ -114,7 +115,7 @@ local function windowsTransmitArguments(wakatimeCliPath, arguments)
             string.format(
                 "Flushing of queue towards helper process failed: %s (code: %s)",
                 tostring(flushErr),
-                tonumber(flushCode)
+                tostring(flushCode)
             )
         )
         windowsStopHelper()
