@@ -24,9 +24,17 @@ and then on this option at the end
 \
 You'll need to do that each time you start a project for it to appear correctly on wakatime. (folder based detection is in the works)
 
+### Windows specific quirk
+
+Due to a limitation of Windows and Aseprite the extension will create a cmd window,
+you can close that windows after its been opened.
+
 ## "Building"
 
 Just run the `package.sh` script at the root of the repo to create a wakatme-aseprite.aseprite-extension file in the `dist/` folder.
+
+Note that for building the windows helper, which `package.sh` does,
+you need rust, cargo and the `x86_64-pc-windows-gnu` target installed!
 
 ## License
 
