@@ -1,4 +1,6 @@
-#![windows_subsystem = "windows"] // Stop windows from launching a cmd when launching
+#![windows_subsystem = "windows"]
+// Stop windows from showing cmd window when launching.
+// NOTE: that through the way the lua launches this there a cmd window will stil be opened
 
 use std::os::windows::process::CommandExt;
 use std::{
@@ -33,6 +35,32 @@ fn log(level: &str, msg: &str) -> Result<()> {
     Ok(())
 }
 
+fn split_whitespace_quoted(input: &str) -> Result<Vec<String>> {
+    let mut args = Vec::new();
+    let mut arg = String::new();
+    let mut in_quotes = false;
+
+    for ch in input.chars() {
+        if ch == ' ' && !in_quotes && !arg.is_empty() {
+            args.push(arg);
+            arg = String::new();
+        } else if ch == '"' {
+            in_quotes = !in_quotes;
+        } else {
+            arg.push(ch);
+        }
+    }
+    if !arg.is_empty() {
+        args.push(arg);
+    }
+
+    if in_quotes {
+        bail!("input contains unclosed quotes!")
+    }
+
+    Ok(args)
+}
+
 const CREATE_NO_WINDOW: u32 = 0x08000000;
 
 fn main() -> Result<()> {
@@ -60,14 +88,7 @@ fn main() -> Result<()> {
     for line in stdin.lock().lines() {
         let line = line?;
 
-        let arguments = line.split_whitespace();
-        log(
-            "INFO",
-            &format!(
-                "received these arguments: {:?}",
-                arguments.clone().collect::<Vec<&str>>()
-            ),
-        )?;
+        let arguments = split_whitespace_quoted(&line)?;
 
         let call = Command::new(wakatime_path.clone())
             .args(arguments)
