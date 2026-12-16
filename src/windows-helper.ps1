@@ -1,3 +1,12 @@
+# This helper is used to prevent aseprite from stalling on windows when wakatime-cli has to be called.
+# It gets launched and passed the path to wakatime-cli.
+# Then it starts listening for input on stdin, from which it gets fed arguments, with which it calls wakatime-cli.
+#
+# Through the helper a cmd window is only shown once when the helper is started
+# and because it detaches from that cmd window, it can even be closed by the user!
+#
+# Also note that it logs to "WindowsHelper.log" in the extension folder.
+
 $MaxLogLength = 5000
 $LogFile = Join-Path $PSScriptRoot 'WindowsHelper.log'
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
@@ -73,11 +82,12 @@ if ($args.Count -ne 1) {
 }
 
 $wakatimePath = $args[0]
-if (-not (Test-Path -LiteralPath $wakatimePath)) {
+if (-not (Test-Path -LiteralPath $wakatimePath -PathType Leaf)) {
     $msg = "Given path to wakatime-cli doesn't exist: $wakatimePath"
     Write-Log 'ERROR' $msg
     throw $msg
 }
+$wakatimePath = (Resolve-Path -LiteralPath $wakatimePath).Path
 
 Write-Log 'INFO' 'Starting helper and listening to input.'
 Write-Log 'INFO' "Using '$wakatimePath'"
@@ -89,35 +99,42 @@ while ($null -ne ($line = $stdin.ReadLine())) {
         $callArgs = Split-WhitespaceQuoted $line
     }
     catch {
-        Write-Log 'ERROR' $_.Exception.Message
-        throw
+        Write-Log 'ERROR' "Failed to parse given arguments: $($_.Exception.Message)"
+        continue
     }
 
-    $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = $wakatimePath
-    $psi.Arguments = ($callArgs | ForEach-Object { ConvertTo-QuotedArg $_ }) -join ' '
-    $psi.UseShellExecute = $false
-    $psi.CreateNoWindow = $true # Stops it from showing a cmd window
-    $psi.RedirectStandardOutput = $true
-    $psi.RedirectStandardError = $true
-    $psi.StandardOutputEncoding = $Utf8NoBom
-    $psi.StandardErrorEncoding = $Utf8NoBom
+    $proc = $null
+    try {
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $wakatimePath
+        $psi.Arguments = ($callArgs | ForEach-Object { ConvertTo-QuotedArg $_ }) -join ' '
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true # Stops it from showing a cmd window
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardError = $true
+        $psi.StandardOutputEncoding = $Utf8NoBom
+        $psi.StandardErrorEncoding = $Utf8NoBom
 
-    $proc = [System.Diagnostics.Process]::Start($psi)
+        $proc = [System.Diagnostics.Process]::Start($psi)
 
-    $outTask = $proc.StandardOutput.ReadToEndAsync()
-    $errTask = $proc.StandardError.ReadToEndAsync()
-    $proc.WaitForExit()
-    $stdout = $outTask.Result
-    $stderr = $errTask.Result
+        $outTask = $proc.StandardOutput.ReadToEndAsync()
+        $errTask = $proc.StandardError.ReadToEndAsync()
+        $proc.WaitForExit()
+        $stdout = $outTask.Result
+        $stderr = $errTask.Result
 
-    if ($proc.ExitCode -eq 0) {
-        Write-Log 'INFO' "wakatime-cli call result was successfull: $stdout"
+        if ($proc.ExitCode -eq 0) {
+            Write-Log 'INFO' "wakatime-cli call result was successful: $stdout"
+        }
+        else {
+            Write-Log 'ERROR' "wakatime-cli call result was an error`nstderr: $stderr`n`n stdout: $stdout"
+        }
+    } catch {
+        Write-Log 'ERROR' "Unexpected error when calling wakatime-cli: $($_.Exception.Message)"
+        continue
+    } finally {
+        if ($null -ne $proc) { $proc.Dispose() }
     }
-    else {
-        Write-Log 'ERROR' "wakatime-cli call result was an error`nstderr: $stderr`n`n stdout: $stdout"
-    }
-    $proc.Dispose()
 }
 
 Write-Log 'INFO' 'Quitting...'
