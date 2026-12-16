@@ -24,36 +24,9 @@ and then on this option at the end
 \
 You'll need to do that each time you start a project for it to appear correctly on wakatime. (folder based detection is in the works)
 
-### Windows specific quirk
-
-Due to a limitation of Windows and Aseprite the extension will create a cmd window
-in order to start a helper process. After the process has been launched you can
-safely close the window.
-
 ## "Building"
 
-Just run the `package.sh` script at the root of the repo to create
-a wakatime-aseprite.aseprite-extension file in the `dist/` folder.
-
-## Notes for developers
-
-Aseprite sometimes caches extension, so when testing a new version best practice
-is to delete the extension folder and restart Aseprite
-before installing the new version.
-
-### Windows support
-
-Because `os.execute` and `io.popen` both show a visible window, the extensions uses
-a long running helper process. This way a cmd window is shown only once and not
-on every `wakatime-cli` call.
-
-The [windows-helper](src/windows-helper.ps1) is a PowerShell script,
-which when started gets passed the path to `wakatime-cli`.
-After that it accepts arguments over stdin, which it uses to call the cli.
-
-Sadly lua doesn't support bi-directional piping, so the helper logs to
-a file, in order to keep it debuggable and errors traceable. The log file
-is called `WindowsHelper.log` and can be found in the extension folder.
+Just run the `package.sh` script at the root of the repo to create a wakatme-aseprite.aseprite-extension file in the `dist/` folder.
 
 ## License
 
