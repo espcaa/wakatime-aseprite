@@ -1,10 +1,10 @@
-
 -- global variables
 LastTime = nil
 ProjectName = "Untitled"
 PluginVer = "2.2.0"
 Sprite = nil
 SpriteListener = nil
+WindowsHelper = nil
 
 -- initialization
 AsepriteVer = app.version
@@ -50,6 +50,93 @@ local function getUserDirPath()
     end
 end
 
+local function fileExists(name)
+    local f = io.open(name, "rb")
+    return f ~= nil and io.close(f)
+end
+-- end utils
+
+-- windows specific utils
+local function windowsStartHelper(wakatimeCliPath)
+    if WindowsHelper ~= nil then
+        return
+    end
+
+    local scriptPath = debug.getinfo(1, "S").source:sub(2)
+    local scriptDir = scriptPath:match("(.+[\\/])")
+    local helperPath = scriptDir .. "windows-helper.ps1"
+
+    if not fileExists(helperPath) then
+        app.alert("wakatime: Windows helper script not found: " .. helperPath)
+        return
+    end
+
+    local cmd = string.format(
+        'powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "%s" "%s"',
+        helperPath,
+        wakatimeCliPath
+    )
+
+    local handle = io.popen(cmd, "w")
+
+    if handle == nil then
+        app.alert("wakatime: Failed to start the windows helper")
+        return
+    end
+
+    WindowsHelper = handle
+end
+
+local function windowsStopHelperAfterProblem()
+    app.alert("wakatime: The Windows helper appears to have encountered an error. Attempting to restart it...")
+
+    local ok, exitType, exitCode = WindowsHelper:close()
+    if not ok then
+        app.alert(
+            string.format(
+                "wakatime: Failed to close the Windows helper (error: %s, code: %s).",
+                tostring(exitType),
+                tostring(exitCode)
+            )
+        )
+    end
+
+    WindowsHelper = nil
+end
+
+local function windowsTransmitArguments(wakatimeCliPath, arguments)
+    windowsStartHelper(wakatimeCliPath)
+    if WindowsHelper == nil then
+        return
+    end
+
+    local ok, err, code = WindowsHelper:write(string.format("%s\n", arguments))
+    if not ok then
+        app.alert(
+            string.format(
+                "wakatime: Failed to send data to the Windows helper (error: %s, code: %s).",
+                tostring(err),
+                tostring(code)
+            )
+        )
+        windowsStopHelperAfterProblem()
+        return
+    end
+
+    local flushed, flushErr, flushCode = WindowsHelper:flush()
+    if not flushed then
+        app.alert(
+            string.format(
+                "wakatime: Failed to flush data to the Windows helper (error: %s, code: %s).",
+                tostring(flushErr),
+                tostring(flushCode)
+            )
+        )
+        windowsStopHelperAfterProblem()
+    end
+end
+-- end windows specific utils
+
 local function isSpriteValid()
     return Sprite ~= nil and app.sprite ~= nil and Sprite == app.sprite
 end
@@ -68,7 +155,6 @@ end
 
 local function updateSprite(bypass_timer, is_write)
     if isSpriteValid() and (not LastTime or LastTime < os.time() - 120 or bypass_timer) then
-
         -- create the heartbeat
 
         if Sprite.filename == "" or Sprite.filename == nil then
@@ -109,9 +195,8 @@ function SendHeartbeat(heartbeat)
         return
     end
 
-    local cmd = string.format(
-        '"%s" --language Aseprite --category designing --plugin "%s" --time %d --project "%s" --lineno %d --lines-in-file %d --entity "%s"',
-        wakatimeCliPath,
+    local arguments = string.format(
+        '--language Aseprite --category designing --plugin "%s" --time %d --project "%s" --lineno %d --lines-in-file %d --entity "%s"',
         heartbeat.plugin,
         heartbeat.time,
         heartbeat.project,
@@ -119,20 +204,16 @@ function SendHeartbeat(heartbeat)
         heartbeat.lines_in_file,
         heartbeat.entity
     )
-
     if heartbeat.is_write then
-        cmd = cmd .. " --write"
+        arguments = arguments .. " --write"
     end
 
     if app.os and app.os.name == "Windows" then
-        ExecuteOnWindows(cmd)
+        windowsTransmitArguments(wakatimeCliPath, arguments)
     else
+        local cmd = string.format('"%s" %s', wakatimeCliPath, arguments)
         os.execute(cmd .. " &")
     end
-end
-
-function ExecuteOnWindows(cmd)
-    io.popen('start "" cmd /c "' .. cmd .. '"')
 end
 
 local function registerSprite()
@@ -233,63 +314,6 @@ function SetProjectName(plugin)
     dlg:show({ wait = true })
 end
 
-function GetModTime(path)
-    local handle, result
-    if package.config:sub(1,1) == "\\" then
-        -- Windows
-        handle = io.popen('powershell -Command "(Get-Item \'' .. path .. '\').LastWriteTimeUtc.ToUnixTimeSeconds()"')
-        if not handle then
-            return nil
-        end
-        result = handle:read("*n")
-    elseif package.config:sub(1,1) == "/" then
-        -- macOS or Linux
-        -- check OS
-        local os_name = app.os.name or "Unknown"
-
-        if os_name == "macOS" then
-            handle = io.popen('stat -f %m \'' .. path .. '\'')
-        else
-            -- assume Linux
-            handle = io.popen('stat -c %Y \'' .. path .. '\'')
-        end
-        if not handle then
-            return nil
-        end
-        result = handle:read("*n")
-    else
-        -- unknown OS
-        return nil
-    end
-
-    if handle then
-        handle:close()
-    end
-    return result
-end
-
-function CheckForSave()
-    local spr = app.sprite
-    if not spr then return end
-
-    local filename = spr.filename
-    if filename == "" or not app.fs.isFile(filename) then return end
-
-    local currentMod = GetModTime(filename)
-    if not currentMod then return end
-
-    local now = os.time()
-    if now - currentMod <= 2 then
-        -- file was saved in the last 2 seconds
-        updateSprite(true, true)
-    end
-end
-
-
-function UpdateSpriteHelper()
-    updateSprite(false, false)
-end
-
 function init(plugin)
     AsepriteVer = app.version
 
@@ -314,17 +338,27 @@ function init(plugin)
     if ProjectName == "Untitled" then
         app.alert(
             "Don't forget to set your project name for accurate tracking. "
-            .. "Access it via the burger menu -> Set wakatime project name."
+                .. "Access it via the burger menu -> Set wakatime project name."
         )
     end
 
     registerSprite()
 
+    -- Send Heartbeat on save
+    app.events:on("aftercommand", function(ev)
+        if ev.name == "SaveFile" or ev.name == "SaveFileAs" then
+            local spr = app.sprite
+            -- isModified is still true if the user cancelled the Save As dialog
+            if spr and spr.filename ~= "" and not spr.isModified then
+                updateSprite(true, true)
+            end
+        end
+    end)
+
     local timer = Timer({
         interval = 2.0,
         ontick = function()
             registerSprite()
-            CheckForSave()
         end,
     })
     timer:start()
