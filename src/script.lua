@@ -67,7 +67,7 @@ local function windowsStartHelper(wakatimeCliPath)
     local helperPath = scriptDir .. "windows-helper.ps1"
 
     if not fileExists(helperPath) then
-        app.alert("Helper not found: " .. helperPath)
+        app.alert("wakatime: Windows helper script not found: " .. helperPath)
         return
     end
 
@@ -80,18 +80,24 @@ local function windowsStartHelper(wakatimeCliPath)
     local handle = io.popen(cmd, "w")
 
     if handle == nil then
-        app.alert("Failed to start windows helper")
+        app.alert("wakatime: Failed to start the windows helper")
         return
     end
 
     WindowsHelper = handle
 end
 
-local function windowsStopHelper()
+local function windowsStopHelperAfterProblem()
+    app.alert("wakatime: The Windows helper appears to have encountered an error. Attempting to restart it...")
+
     local ok, exitType, exitCode = WindowsHelper:close()
     if not ok then
         app.alert(
-            string.format("Failed to close helper process: %s (code: %s)", tostring(exitType), tostring(exitCode))
+            string.format(
+                "wakatime: Failed to close the Windows helper (error: %s, code: %s).",
+                tostring(exitType),
+                tostring(exitCode)
+            )
         )
     end
 
@@ -107,9 +113,13 @@ local function windowsTransmitArguments(wakatimeCliPath, arguments)
     local ok, err, code = WindowsHelper:write(string.format("%s\n", arguments))
     if not ok then
         app.alert(
-            string.format("Failed to send message to helper process: %s (code: %s)", tostring(err), tostring(code))
+            string.format(
+                "wakatime: Failed to send data to the Windows helper (error: %s, code: %s).",
+                tostring(err),
+                tostring(code)
+            )
         )
-        windowsStopHelper()
+        windowsStopHelperAfterProblem()
         return
     end
 
@@ -117,12 +127,12 @@ local function windowsTransmitArguments(wakatimeCliPath, arguments)
     if not flushed then
         app.alert(
             string.format(
-                "Flushing of queue towards helper process failed: %s (code: %s)",
+                "wakatime: Failed to flush data to the Windows helper (error: %s, code: %s).",
                 tostring(flushErr),
                 tostring(flushCode)
             )
         )
-        windowsStopHelper()
+        windowsStopHelperAfterProblem()
     end
 end
 -- end windows specific utils
