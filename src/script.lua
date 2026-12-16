@@ -64,14 +64,14 @@ local function windowsStartHelper(wakatimeCliPath)
 
     local scriptPath = debug.getinfo(1, "S").source:sub(2)
     local scriptDir = scriptPath:match("(.+[\\/])")
-    local helperPath = scriptDir .. "windows-helper.exe"
+    local helperPath = scriptDir .. "windows-helper.ps1"
 
     if not fileExists(helperPath) then
         app.alert("Helper not found: " .. helperPath)
         return
     end
 
-    local cmd = string.format('cmd.exe /c ""%s" "%s""', helperPath, wakatimeCliPath)
+    local cmd = string.format('powershell -NoProfile -WindowStyle Hidden -File "%s" "%s"', helperPath, wakatimeCliPath)
 
     local handle = io.popen(cmd, "w")
 

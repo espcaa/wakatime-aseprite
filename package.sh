@@ -8,9 +8,5 @@ cd "$parent_path"
 rm -rf dist
 mkdir -p dist
 
-# Build the windows helper
-cargo build --release --manifest-path windows-helper/Cargo.toml --target x86_64-pc-windows-gnu
-
 # Zip it
 zip -r -j dist/wakatime-aseprite.aseprite-extension src
-zip -j dist/wakatime-aseprite.aseprite-extension windows-helper/target/x86_64-pc-windows-gnu/release/windows-helper.exe 

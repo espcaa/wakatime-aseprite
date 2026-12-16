@@ -35,9 +35,6 @@ safely close the window.
 Just run the `package.sh` script at the root of the repo to create
 a wakatime-aseprite.aseprite-extension file in the `dist/` folder.
 
-Note that for building the windows helper, which `package.sh` does,
-you need rust, cargo and the `x86_64-pc-windows-gnu` target installed!
-
 ## Notes for developers
 
 Aseprite sometimes caches extension, so when testing a new version best practice
@@ -50,9 +47,9 @@ Because `os.execute` and `io.popen` both show a visible window, the extensions u
 a long running helper process. This way a cmd window is shown only once and not
 on every `wakatime-cli` call.
 
-The [windows-helper](windows-helper) is a small rust binary, which when started
-gets passed the path to the `wakatime-cli`. After that it accepts arguments
-over stdin, which it uses to call the cli.
+The [windows-helper](src/windows-helper.ps1) is a PowerShell script,
+which when started gets passed the path to `wakatime-cli`.
+After that it accepts arguments over stdin, which it uses to call the cli.
 
 Sadly lua doesn't support bi-directional piping, so the helper logs to
 a file, in order to keep it debuggable and errors traceable. The log file
