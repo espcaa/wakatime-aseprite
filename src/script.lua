@@ -71,7 +71,11 @@ local function windowsStartHelper(wakatimeCliPath)
         return
     end
 
-    local cmd = string.format('powershell -NoProfile -WindowStyle Hidden -File "%s" "%s"', helperPath, wakatimeCliPath)
+    local cmd = string.format(
+        'powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "%s" "%s"',
+        helperPath,
+        wakatimeCliPath
+    )
 
     local handle = io.popen(cmd, "w")
 
