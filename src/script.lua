@@ -55,6 +55,15 @@ local function fileExists(name)
     local f = io.open(name, "rb")
     return f ~= nil and io.close(f)
 end
+
+local function quoteArg(arg)
+    arg = tostring(arg)
+    if app.os and app.os.name == "Windows" then
+        return '"' .. arg:gsub('["\r\n]', "") .. '"'
+    end
+    -- single quotes stop the shell from expanding anything & executing malicious code
+    return "'" .. arg:gsub("'", "'\\''") .. "'"
+end
 -- end utils
 
 -- windows specific utils
@@ -201,13 +210,13 @@ function SendHeartbeat(heartbeat)
     end
 
     local arguments = string.format(
-        '--language Aseprite --category designing --plugin "%s" --time %d --project "%s" --lineno %d --lines-in-file %d --entity "%s"',
-        heartbeat.plugin,
+        '--language Aseprite --category designing --plugin %s --time %d --project %s --lineno %d --lines-in-file %d --entity %s',
+        quoteArg(heartbeat.plugin),
         heartbeat.time,
-        heartbeat.project,
+        quoteArg(heartbeat.project),
         heartbeat.lineno,
         heartbeat.lines_in_file,
-        heartbeat.entity
+        quoteArg(heartbeat.entity)
     )
     if heartbeat.is_write then
         arguments = arguments .. " --write"
@@ -216,7 +225,7 @@ function SendHeartbeat(heartbeat)
     if app.os and app.os.name == "Windows" then
         windowsTransmitArguments(wakatimeCliPath, arguments)
     else
-        local cmd = string.format('"%s" %s', wakatimeCliPath, arguments)
+        local cmd = string.format("%s %s", quoteArg(wakatimeCliPath), arguments)
         os.execute(cmd .. " &")
     end
 end
