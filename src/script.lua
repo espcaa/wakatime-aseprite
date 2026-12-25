@@ -165,15 +165,12 @@ end
 
 local function updateSprite(bypass_timer, is_write)
     if isSpriteValid() and (not LastTime or LastTime < os.time() - 120 or bypass_timer) then
-        -- create the heartbeat
-
-        if Sprite.filename == "" or Sprite.filename == nil then
-            -- spawn dialog saying that they need to save the file or that tracking won't work
-
-            app.alert("you need to save this sprite as a file for wakatime to track it.")
+        -- unsaved sprites have a placeholder name like "Sprite-0001", so check that the file exists
+        if not app.fs.isFile(Sprite.filename) then
             return
         end
 
+        -- create the heartbeat
         local heartbeat = newHeartbeat({
             entity = Sprite.filename,
             time = os.time(),
