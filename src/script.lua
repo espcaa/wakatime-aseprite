@@ -226,9 +226,12 @@ local function registerSprite()
     if app.sprite ~= Sprite then
         -- remove old listener first
         if SpriteListener and Sprite then
-            Sprite.events:off(SpriteListener)
-            SpriteListener = nil
+            -- accessing a closed sprite throws an error, and its listeners are already gone
+            pcall(function()
+                Sprite.events:off(SpriteListener)
+            end)
         end
+        SpriteListener = nil
 
         -- update current sprite
         Sprite = app.sprite
@@ -341,7 +344,7 @@ function init(plugin)
     if ProjectName == "Untitled" then
         app.alert(
             "Don't forget to set your project name for accurate tracking. "
-                .. "Access it via the burger menu -> Set wakatime project name."
+            .. "Access it via the burger menu -> Set wakatime project name."
         )
     end
 
