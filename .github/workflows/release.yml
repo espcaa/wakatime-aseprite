@@ -1,0 +1,47 @@
+name: Build
+
+on:
+  pull_request:
+  push:
+    tags:
+      - "[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check lua syntax
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.4
+          luac5.4 -p src/script.lua
+
+      - name: Check versions match
+        run: |
+          json=$(jq -r .version src/package.json)
+          lua=$(sed -n 's/^PluginVer = "\(.*\)"$/\1/p' src/script.lua)
+          echo "package.json: $json, script.lua: $lua"
+          [ "$json" = "$lua" ]
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            echo "tag: $GITHUB_REF_NAME"
+            [ "$GITHUB_REF_NAME" = "$json" ]
+          fi
+
+      - name: Package
+        run: bash package.sh
+
+      - name: Create draft release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/wakatime-aseprite.aseprite-extension \
+            --draft --verify-tag --generate-notes \
+            --title "Wakatime Aseprite v$GITHUB_REF_NAME"
