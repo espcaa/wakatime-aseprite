@@ -5,6 +5,7 @@ PluginVer = "2.2.0"
 Sprite = nil
 SpriteListener = nil
 WindowsHelper = nil
+CliWarned = false
 
 -- initialization
 AsepriteVer = app.version
@@ -191,7 +192,11 @@ end
 function SendHeartbeat(heartbeat)
     local wakatimeCliPath = getWakatimeCliPath()
     if not wakatimeCliPath then
-        app.alert("Wakatime CLI not found. Please ensure it is installed in the .wakatime folder.")
+        -- only warn once per session
+        if not CliWarned then
+            CliWarned = true
+            app.alert("Wakatime CLI not found. Please ensure it is installed in the .wakatime folder.")
+        end
         return
     end
 
@@ -332,8 +337,6 @@ function init(plugin)
         ProjectName = "Untitled"
         plugin.preferences.projectName = ProjectName
     end
-
-    app.alert("Wakatime Aseprite plugin v" .. PluginVer .. " loaded!!")
 
     if ProjectName == "Untitled" then
         app.alert(
