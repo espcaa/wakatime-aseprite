@@ -153,14 +153,30 @@ end
 
 local function getWakatimeCliPath()
     -- wakatime-cli is in the .wakatime folder in the user's home directory, and has a wakatime-cli-* pattern
+    -- hackatime-cli is also in said folder, but has a hackatime-cli-* pattern
+
     local userDir = getUserDirPath()
     local wakatimeDir = userDir .. app.fs.pathSeparator .. ".wakatime"
     local files = app.fs.listFiles(wakatimeDir)
+
+    local hackatimeCliPath = nil
+    local wakatimeCliPath = nil
+
     for _, file in ipairs(files) do
-        if file:match("^wakatime%-cli") and not file:match("%.zip$") then
-            return wakatimeDir .. app.fs.pathSeparator .. file
+        if not file:match("%.zip$") then
+            if file:match("^hackatime%-cli") then
+                hackatimeCliPath = wakatimeDir .. app.fs.pathSeparator .. file
+            elseif file:match("^wakatime%-cli") then
+                wakatimeCliPath = wakatimeDir .. app.fs.pathSeparator .. file
+            end
         end
     end
+
+    -- prefer hackatime-cli if it is installed
+    if hackatimeCliPath ~= nil then
+        return hackatimeCliPath
+    end
+    return wakatimeCliPath
 end
 
 local function updateSprite(bypass_timer, is_write)
