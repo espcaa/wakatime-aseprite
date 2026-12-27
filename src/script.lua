@@ -1,7 +1,7 @@
 -- global variables
 LastTime = nil
 ProjectName = "Untitled"
-PluginVer = "2.2.0"
+PluginVer = "2.3.0"
 Sprite = nil
 SpriteListener = nil
 WindowsHelper = nil
