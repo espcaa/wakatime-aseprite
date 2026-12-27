@@ -165,9 +165,9 @@ local function getWakatimeCliPath()
     for _, file in ipairs(files) do
         if not file:match("%.zip$") then
             if file:match("^hackatime%-cli") then
-                hackatimeCliPath = wakatimeDir .. app.fs.pathSeparator .. file
+                hackatimeCliPath = hackatimeCliPath or (wakatimeDir .. app.fs.pathSeparator .. file)
             elseif file:match("^wakatime%-cli") then
-                wakatimeCliPath = wakatimeDir .. app.fs.pathSeparator .. file
+                wakatimeCliPath = wakatimeCliPath or (wakatimeDir .. app.fs.pathSeparator .. file)
             end
         end
     end
